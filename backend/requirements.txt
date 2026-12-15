@@ -4,6 +4,7 @@ sqlmodel
 httpx
 python-multipart
 rapidocr-onnxruntime
+rapidfuzz
 truststore
 pillow
 numpy

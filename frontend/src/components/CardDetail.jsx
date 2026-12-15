@@ -1,28 +1,71 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { getCard, removeCard, setQuantity } from "../api";
-import { useMoney } from "../money";
+import { MAX_QUANTITY, RARITY_LABEL } from "../constants";
+import { plural } from "../format";
 import CardArt from "./CardArt";
+import ErrorMsg from "./ErrorMsg";
+import Price from "./Price";
+import Sheet from "./Sheet";
 
-const RARITY = {
-  common: "Comum",
-  uncommon: "Incomum",
-  rare: "Rara",
-  mythic: "Mítica",
-};
-
-export default function CardDetail({ id, onClose, onChanged }) {
-  const ref = useRef(null);
-  const [c, setC] = useState(null);
-  const [error, setError] = useState("");
-  const money = useMoney();
+function QuantityControls({ quantity, busy, onChange, onRemove }) {
   const [confirming, setConfirming] = useState(false);
+  return (
+    <div className="manage">
+      <div className="stepper" role="group" aria-label="Quantidade">
+        <button
+          className="secondary"
+          aria-label="Diminuir"
+          disabled={busy || quantity <= 1}
+          onClick={() => onChange(quantity - 1)}
+        >
+          −
+        </button>
+        <span>{quantity}</span>
+        <button
+          className="secondary"
+          aria-label="Aumentar"
+          disabled={busy || quantity >= MAX_QUANTITY}
+          onClick={() => onChange(quantity + 1)}
+        >
+          +
+        </button>
+      </div>
+      {confirming ? (
+        <div className="confirm">
+          <span>Remover todas as cópias?</span>
+          <button className="danger" disabled={busy} onClick={onRemove}>
+            Sim, remover
+          </button>
+          <button className="secondary" onClick={() => setConfirming(false)}>
+            Cancelar
+          </button>
+        </div>
+      ) : (
+        <button className="danger-outline" onClick={() => setConfirming(true)}>
+          Remover da coleção
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Janela com os detalhes de uma carta da coleção, com ajuste de quantidade e remoção. */
+export default function CardDetail({ id, onClose, onChanged }) {
+  const [card, setCard] = useState(null);
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function changeQty(q) {
+  useEffect(() => {
+    getCard(id)
+      .then(setCard)
+      .catch((e) => setError(e.message));
+  }, [id]);
+
+  async function changeQuantity(quantity) {
     setBusy(true);
     try {
-      await setQuantity(id, q);
-      setC((p) => ({ ...p, quantity: q }));
+      await setQuantity(id, quantity);
+      setCard((c) => ({ ...c, quantity }));
       onChanged?.();
     } catch (e) {
       setError(e.message);
@@ -36,123 +79,52 @@ export default function CardDetail({ id, onClose, onChanged }) {
     try {
       await removeCard(id);
       onChanged?.();
-      ref.current?.close();
+      onClose();
     } catch (e) {
       setError(e.message);
       setBusy(false);
     }
   }
 
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
-
-  useEffect(() => {
-    getCard(id)
-      .then(setC)
-      .catch((e) => setError(e.message));
-  }, [id]);
-
+  const c = card;
+  const code = c?.set_code.toUpperCase();
   return (
-    <dialog
-      ref={ref}
-      className="sheet"
-      onClose={onClose}
-      onClick={(e) => e.target === ref.current && ref.current.close()}
-    >
-      <div className="sheet-head">
-        <h2>{c?.name ?? "Carta"}</h2>
-        <button className="secondary" onClick={() => ref.current?.close()}>
-          Fechar
-        </button>
-      </div>
-      <div className="sheet-body">
-        {error && (
-          <p className="msg error" role="alert">
-            {error}
-          </p>
-        )}
-        {!c && !error && <p className="msg">Carregando…</p>}
-        {c && (
-          <div className="detail-body">
-            <CardArt
-              src={c.image_large || c.image_url}
-              alt={c.name}
-              foil={c.foil}
+    <Sheet title={c?.name ?? "Carta"} onClose={onClose}>
+      <ErrorMsg error={error} />
+      {!c && !error && <p className="msg">Carregando…</p>}
+      {c && (
+        <div className="detail-body">
+          <CardArt
+            src={c.image_large || c.image_url}
+            alt={c.name}
+            foil={c.foil}
+          />
+          <div className="detail-info">
+            <p className="muted">
+              {c.set_name || code} ({code}) #{c.collector_number}, {c.lang}
+            </p>
+            {c.type_line && (
+              <p>
+                <strong>{c.type_line}</strong>
+                {c.mana_cost ? `, ${c.mana_cost}` : ""}
+              </p>
+            )}
+            {c.oracle_text && <p className="oracle">{c.oracle_text}</p>}
+            <p>
+              {RARITY_LABEL[c.rarity] ?? c.rarity ?? ""}
+              {c.foil ? (c.rarity ? ", foil" : "Foil") : ""}
+            </p>
+            <p>{plural(c.quantity, "cópia", "cópias")} na coleção</p>
+            <QuantityControls
+              quantity={c.quantity}
+              busy={busy}
+              onChange={changeQuantity}
+              onRemove={remove}
             />
-            <div className="detail-info">
-              <p className="muted">
-                {c.set_name || c.set_code.toUpperCase()} (
-                {c.set_code.toUpperCase()}) #{c.collector_number}, {c.lang}
-              </p>
-              {c.type_line && (
-                <p>
-                  <strong>{c.type_line}</strong>
-                  {c.mana_cost ? `, ${c.mana_cost}` : ""}
-                </p>
-              )}
-              {c.oracle_text && <p className="oracle">{c.oracle_text}</p>}
-              <p>
-                {RARITY[c.rarity] ?? c.rarity ?? ""}
-                {c.foil ? (c.rarity ? ", foil" : "Foil") : ""}
-              </p>
-              <p>
-                {c.quantity} {c.quantity === 1 ? "cópia" : "cópias"} na coleção
-              </p>
-              <div className="manage">
-                <div className="stepper" role="group" aria-label="Quantidade">
-                  <button
-                    className="secondary"
-                    aria-label="Diminuir"
-                    disabled={busy || c.quantity <= 1}
-                    onClick={() => changeQty(c.quantity - 1)}
-                  >
-                    −
-                  </button>
-                  <span>{c.quantity}</span>
-                  <button
-                    className="secondary"
-                    aria-label="Aumentar"
-                    disabled={busy || c.quantity >= 999}
-                    onClick={() => changeQty(c.quantity + 1)}
-                  >
-                    +
-                  </button>
-                </div>
-                {confirming ? (
-                  <div className="confirm">
-                    <span>Remover todas as cópias?</span>
-                    <button className="danger" disabled={busy} onClick={remove}>
-                      Sim, remover
-                    </button>
-                    <button
-                      className="secondary"
-                      onClick={() => setConfirming(false)}
-                    >
-                      Cancelar
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    className="danger-outline"
-                    onClick={() => setConfirming(true)}
-                  >
-                    Remover da coleção
-                  </button>
-                )}
-              </div>
-              <p className="price">
-                {c.unit == null
-                  ? "Sem preço no catálogo"
-                  : `${money(c.unit)} cada${c.estimated ? " (estimado)" : ""}`}
-              </p>
-              {c.unit != null && c.quantity > 1 && (
-                <p className="muted">{money(c.unit * c.quantity)} no total</p>
-              )}
-            </div>
+            <Price card={c} />
           </div>
-        )}
-      </div>
-    </dialog>
+        </div>
+      )}
+    </Sheet>
   );
 }

@@ -1,60 +1,54 @@
 const BASE = "/api";
+const enc = encodeURIComponent;
 
 async function req(path, options) {
   const res = await fetch(BASE + path, options);
   if (!res.ok) {
-    let msg = `Erro ${res.status}`;
+    let message = `Erro ${res.status}`;
     try {
-      const j = await res.json();
-      if (j.detail) msg = j.detail;
-    } catch {}
-    throw new Error(msg);
+      const body = await res.json();
+      if (body.detail) message = body.detail;
+    } catch {
+      // resposta sem JSON: fica a mensagem padrão
+    }
+    throw new Error(message);
   }
   return res.json();
 }
 
-export const autocomplete = (q) =>
-  req(`/autocomplete?q=${encodeURIComponent(q)}`);
-export const fetchPrints = (name) =>
-  req(`/prints?name=${encodeURIComponent(name)}`);
+const send = (method, data) => ({
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(data),
+});
+
+function upload(path, file) {
+  const form = new FormData();
+  form.append("file", file);
+  return req(path, { method: "POST", body: form });
+}
+
+// catálogo
+export const autocomplete = (q) => req(`/autocomplete?q=${enc(q)}`);
+export const fetchPrints = (name) => req(`/prints?name=${enc(name)}`);
+export const identify = (file) => upload("/identify", file);
+
+// coleção
 export const listCards = () => req("/cards");
+export const getCard = (id) => req(`/cards/${id}`);
+export const addCard = (card) => req("/cards", send("POST", card));
+export const setQuantity = (id, quantity) =>
+  req(`/cards/${id}`, send("PATCH", { quantity }));
+export const removeCard = (id) => req(`/cards/${id}`, { method: "DELETE" });
+export const importManabox = (file) => upload("/import/manabox", file);
 
-export const identify = (file) => {
-  const fd = new FormData();
-  fd.append("file", file);
-  return req("/identify", { method: "POST", body: fd });
-};
+// vitrine
+export const getShowcase = () => req("/showcase");
+export const setShowcase = (slot, card_id) =>
+  req(`/showcase/${slot}`, send("PUT", { card_id }));
+export const clearShowcase = (slot) =>
+  req(`/showcase/${slot}`, { method: "DELETE" });
 
-export const addCard = (card) =>
-  req("/cards", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(card),
-  });
-
-export const importManabox = (file) => {
-  const fd = new FormData();
-  fd.append("file", file);
-  return req("/import/manabox", { method: "POST", body: fd });
-};
-
+// valor
 export const getValue = () => req("/value");
 export const getFx = () => req("/fx");
-
-export const getCard = (id) => req(`/cards/${id}`);
-export const getShowcase = () => req("/showcase");
-export const clearShowcase = (slot) => req(`/showcase/${slot}`, { method: "DELETE" });
-export const setShowcase = (slot, card_id) =>
-  req(`/showcase/${slot}`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ card_id }),
-  });
-
-export const setQuantity = (id, quantity) =>
-  req(`/cards/${id}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ quantity }),
-  });
-export const removeCard = (id) => req(`/cards/${id}`, { method: "DELETE" });

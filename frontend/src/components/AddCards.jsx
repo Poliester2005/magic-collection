@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { autocomplete, fetchPrints, identify } from "../api";
+import ErrorMsg from "./ErrorMsg";
 import PrintsGrid from "./PrintsGrid";
 
 export default function AddCards() {
@@ -17,7 +18,9 @@ export default function AddCards() {
     const q = query.trim();
     if (q.length < 2 || q === name) return setSuggestions([]);
     const t = setTimeout(() => {
-      autocomplete(q).then(setSuggestions).catch((e) => setError(e.message));
+      autocomplete(q)
+        .then(setSuggestions)
+        .catch((e) => setError(e.message));
     }, 300);
     return () => clearTimeout(t);
   }, [query, name]);
@@ -31,7 +34,9 @@ export default function AddCards() {
       .then((v) => !off && setVersions(v))
       .catch((e) => !off && setError(e.message))
       .finally(() => !off && setLoading(false));
-    return () => { off = true; };
+    return () => {
+      off = true;
+    };
   }, [name]);
 
   function choose(n) {
@@ -54,7 +59,9 @@ export default function AddCards() {
         choose(r.name);
         setNotice("Carta identificada. Confira o nome e escolha a versão.");
       } else {
-        setError("Não consegui identificar a carta. Tente outra foto, com a carta inteira e bem iluminada, ou digite o nome.");
+        setError(
+          "Não consegui identificar a carta. Tente outra foto, com a carta inteira e bem iluminada, ou digite o nome.",
+        );
       }
     } catch (err) {
       setError(err.message);
@@ -81,27 +88,45 @@ export default function AddCards() {
             placeholder="Lightning Bolt"
             autoComplete="off"
           />
-          <button type="button" className="secondary" disabled={reading} onClick={() => photoRef.current?.click()}>
+          <button
+            type="button"
+            className="secondary"
+            disabled={reading}
+            onClick={() => photoRef.current?.click()}
+          >
             {reading ? "Lendo a carta…" : "Fotografar"}
           </button>
-          <input ref={photoRef} type="file" accept="image/*" capture="environment" hidden onChange={onPhoto} />
+          <input
+            ref={photoRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            hidden
+            onChange={onPhoto}
+          />
         </div>
         {suggestions.length > 0 && (
           <ul className="suggestions">
             {suggestions.map((s) => (
               <li key={s}>
-                <button type="button" onClick={() => choose(s)}>{s}</button>
+                <button type="button" onClick={() => choose(s)}>
+                  {s}
+                </button>
               </li>
             ))}
           </ul>
         )}
       </form>
 
-      {error && <p className="msg error" role="alert">{error}</p>}
+      <ErrorMsg error={error} />
       {notice && <p className="msg">{notice}</p>}
       {loading && <p className="msg">Buscando versões…</p>}
       {name && !loading && <PrintsGrid name={name} cards={versions} />}
-      {!name && <p className="empty">Digite o nome de uma carta ou fotografe uma para começar.</p>}
+      {!name && (
+        <p className="empty">
+          Digite o nome de uma carta ou fotografe uma para começar.
+        </p>
+      )}
     </section>
   );
 }

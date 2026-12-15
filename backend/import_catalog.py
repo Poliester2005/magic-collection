@@ -6,12 +6,14 @@ Uso (na pasta backend, onde está o cards.db):
 Sem argumento, usa o arquivo default-cards* da pasta atual.
 Pode rodar de novo quando quiser atualizar cartas e preços.
 """
+
 import glob
 import json
 import sqlite3
 import sys
 
-DB = "cards.db"
+from config import DB_PATH
+
 SKIP_LAYOUTS = {"art_series", "emblem", "token", "double_faced_token"}
 
 SCHEMA = """
@@ -28,7 +30,9 @@ CREATE INDEX IF NOT EXISTS idx_catalog_name ON catalog(name COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS idx_catalog_set ON catalog(set_code, collector_number);
 CREATE INDEX IF NOT EXISTS idx_catalog_oracle ON catalog(oracle_id);
 """
-INSERT = "INSERT OR REPLACE INTO catalog VALUES (" + ",".join("?" * 25) + ")"
+N_COLUMNS = 25  # deve bater com SCHEMA e com to_row()
+BATCH_SIZE = 5000
+INSERT = "INSERT OR REPLACE INTO catalog VALUES (" + ",".join("?" * N_COLUMNS) + ")"
 
 
 def read_cards(path):
@@ -83,16 +87,9 @@ def to_row(c):
     )
 
 
-def main():
-    path = sys.argv[1] if len(sys.argv) > 1 else None
-    if not path:
-        found = sorted(glob.glob("default-cards*"))
-        if not found:
-            sys.exit("Não achei default-cards* nesta pasta. Passe o caminho: import_catalog.py <arquivo>")
-        path = found[-1]
-
-    print("Lendo", path)
-    conn = sqlite3.connect(DB)
+def run(path, db_path=DB_PATH):
+    """Importa o arquivo do Scryfall para a tabela `catalog`. Devolve quantas cartas entraram."""
+    conn = sqlite3.connect(db_path)
     conn.executescript(SCHEMA)
 
     batch, total = [], 0
@@ -100,7 +97,7 @@ def main():
         if card.get("layout") in SKIP_LAYOUTS:
             continue
         batch.append(to_row(card))
-        if len(batch) >= 5000:
+        if len(batch) >= BATCH_SIZE:
             conn.executemany(INSERT, batch)
             total += len(batch)
             batch = []
@@ -110,7 +107,22 @@ def main():
         total += len(batch)
     conn.commit()
     conn.close()
-    print(f"\nPronto: {total} cartas importadas em {DB}.")
+    return total
+
+
+def main():
+    path = sys.argv[1] if len(sys.argv) > 1 else None
+    if not path:
+        found = sorted(glob.glob("default-cards*"))
+        if not found:
+            sys.exit(
+                "Não achei default-cards* nesta pasta. Passe o caminho: import_catalog.py <arquivo>"
+            )
+        path = found[-1]
+
+    print("Lendo", path)
+    total = run(path)
+    print(f"\nPronto: {total} cartas importadas em {DB_PATH.name}.")
 
 
 if __name__ == "__main__":

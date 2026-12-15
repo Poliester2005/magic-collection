@@ -15,6 +15,7 @@
   --r: #e2573f;
   --g: #4fa86b;
   --c: #b9b3ad;
+  --land: #7d9a91;
   --serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   font-family: "Segoe UI", system-ui, sans-serif;
   color: var(--ink);
@@ -83,6 +84,7 @@ select {
 }
 .nav button {
   display: flex;
+  position: relative;
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
@@ -108,6 +110,7 @@ svg {
 }
 .content {
   padding: 24px clamp(16px, 4vw, 40px) 96px;
+  overflow-x: clip;
   max-width: 1200px;
   width: 100%;
 }
@@ -136,7 +139,9 @@ svg {
   .nav button {
     flex-direction: column;
     gap: 2px;
-    padding: 6px 14px;
+    padding: 6px 8px;
+    min-height: 48px;
+    justify-content: center;
     font-size: 0.75rem;
   }
 }
@@ -302,24 +307,6 @@ select {
     #ff3d9a
   );
 }
-.mana-W {
-  --dot: var(--w);
-}
-.mana-U {
-  --dot: var(--u);
-}
-.mana-B {
-  --dot: var(--b);
-}
-.mana-R {
-  --dot: var(--r);
-}
-.mana-G {
-  --dot: var(--g);
-}
-.mana-C {
-  --dot: var(--c);
-}
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -455,6 +442,11 @@ select {
   overflow: hidden;
   --mx: 30%;
   --my: 30%;
+  transform: perspective(800px) rotateX(var(--rx, 0deg))
+    rotateY(var(--ry, 0deg));
+  transition:
+    transform 0.25s ease-out,
+    box-shadow 0.25s;
 }
 .art {
   display: block;
@@ -889,9 +881,6 @@ input:focus-visible,
 select:focus-visible {
   box-shadow: 0 0 0 3px rgba(76, 196, 176, 0.25);
 }
-.nav button {
-  position: relative;
-}
 .nav button[aria-current="page"]::before {
   content: "";
   position: absolute;
@@ -902,13 +891,6 @@ select:focus-visible {
   border-radius: 3px;
   background: var(--accent);
   animation: fade 0.3s backwards;
-}
-.art-wrap {
-  transform: perspective(800px) rotateX(var(--rx, 0deg))
-    rotateY(var(--ry, 0deg));
-  transition:
-    transform 0.25s ease-out,
-    box-shadow 0.25s;
 }
 @media (hover: hover) {
   .sleeve.clickable:hover {
@@ -933,9 +915,6 @@ select:focus-visible {
 }
 
 /* ---------- celular ---------- */
-.content {
-  overflow-x: clip;
-}
 @media (max-width: 800px) {
   .content {
     padding: 16px 16px calc(92px + env(safe-area-inset-bottom));
@@ -945,11 +924,6 @@ select:focus-visible {
   }
   .side {
     padding-bottom: calc(6px + env(safe-area-inset-bottom));
-  }
-  .nav button {
-    padding: 6px 8px;
-    min-height: 48px;
-    justify-content: center;
   }
   .nav button:hover {
     transform: none;

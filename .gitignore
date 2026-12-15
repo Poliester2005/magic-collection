@@ -2,6 +2,8 @@
 venv/
 __pycache__/
 *.pyc
+.pytest_cache/
+.ruff_cache/
 
 # Node
 node_modules/
@@ -11,6 +13,7 @@ dist/
 backend/cards.db
 backend/default-cards*
 *.jsonl
+!backend/tests/data/*.jsonl
 
 # Editor e sistema
 .vscode/

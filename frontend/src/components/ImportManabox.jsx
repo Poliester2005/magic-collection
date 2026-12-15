@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { importManabox } from "../api";
+import ErrorMsg from "./ErrorMsg";
 
 export default function ImportManabox({ onDone }) {
   const inputRef = useRef(null);
@@ -26,17 +27,30 @@ export default function ImportManabox({ onDone }) {
 
   return (
     <div className="import">
-      <button className="secondary" disabled={busy} onClick={() => inputRef.current?.click()}>
+      <button
+        className="secondary"
+        disabled={busy}
+        onClick={() => inputRef.current?.click()}
+      >
         {busy ? "Importando…" : "Importar CSV do ManaBox"}
       </button>
-      <input ref={inputRef} type="file" accept=".csv,text/csv" hidden onChange={onFile} />
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".csv,text/csv"
+        hidden
+        onChange={onFile}
+      />
       {result && (
         <p className="msg">
           {result.created} novas, {result.updated} atualizadas
-          {result.not_in_catalog ? `, ${result.not_in_catalog} fora do catálogo` : ""}.
+          {result.not_in_catalog
+            ? `, ${result.not_in_catalog} fora do catálogo`
+            : ""}
+          .
         </p>
       )}
-      {error && <p className="msg error" role="alert">{error}</p>}
+      <ErrorMsg error={error} />
     </div>
   );
 }

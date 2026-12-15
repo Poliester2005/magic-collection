@@ -31,7 +31,11 @@ export default function CardArt({ src, alt = "", foil = false }) {
       onPointerMove={move}
       onPointerLeave={leave}
     >
-      {src ? <img className="art" loading="lazy" src={src} alt={alt} /> : <div className="art" />}
+      {src ? (
+        <img className="art" loading="lazy" src={src} alt={alt} />
+      ) : (
+        <div className="art" />
+      )}
       {foil && (
         <>
           <span className="foil-fx" aria-hidden="true" />

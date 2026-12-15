@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { addCard } from "../api";
+import { setRef } from "../format";
 import CardArt from "./CardArt";
+import ErrorMsg from "./ErrorMsg";
+
+const FIRST_PAGE = 24;
 
 function Version({ card }) {
   const [foil, setFoil] = useState(false);
-  const [qty, setQty] = useState(1);
+  const [quantity, setQuantity] = useState(1);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
 
@@ -19,7 +23,7 @@ function Version({ card }) {
         image_url: card.image,
         foil,
         lang: card.lang,
-        quantity: qty,
+        quantity,
       });
       setSaved(true);
       setTimeout(() => setSaved(false), 1500);
@@ -34,10 +38,10 @@ function Version({ card }) {
         src={card.image}
         alt={`${card.name}, ${card.set_name}, número ${card.collector_number}`}
         foil={foil}
-      />{" "}
+      />
       <p className="set">{card.set_name}</p>
       <p className="muted">
-        {card.set.toUpperCase()} {card.collector_number}, {card.lang}
+        {setRef(card.set, card.collector_number, card.lang)}
       </p>
       <div className="controls">
         <label className="check">
@@ -53,24 +57,27 @@ function Version({ card }) {
           type="number"
           min="1"
           max="99"
-          value={qty}
+          value={quantity}
           aria-label="Quantidade"
-          onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))}
+          onChange={(e) =>
+            setQuantity(Math.max(1, Number(e.target.value) || 1))
+          }
         />
       </div>
       <button className="primary" onClick={add}>
         {saved ? "Adicionada" : "Adicionar"}
       </button>
-      {error && <p className="msg error">{error}</p>}
+      <ErrorMsg error={error} />
     </li>
   );
 }
 
 export default function PrintsGrid({ name, cards }) {
   const [all, setAll] = useState(false);
-  if (!cards.length)
+  if (!cards.length) {
     return <p className="empty">Nenhuma versão encontrada para “{name}”.</p>;
-  const shown = all ? cards : cards.slice(0, 24);
+  }
+  const shown = all ? cards : cards.slice(0, FIRST_PAGE);
   return (
     <>
       <h2>{name}</h2>
@@ -80,7 +87,7 @@ export default function PrintsGrid({ name, cards }) {
           <Version key={c.id} card={c} />
         ))}
       </ul>
-      {cards.length > 24 && !all && (
+      {cards.length > FIRST_PAGE && !all && (
         <button className="secondary wide" onClick={() => setAll(true)}>
           Mostrar as {cards.length} versões
         </button>

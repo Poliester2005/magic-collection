@@ -1,263 +1,130 @@
-import { useEffect, useMemo, useState } from "react";
-import { listCards } from "../api";
+import { useMemo, useState } from "react";
+import { plural, setRef } from "../format";
+import { useCards } from "../hooks";
+import {
+  applyFilters,
+  EMPTY_FILTERS,
+  isFiltering,
+  setsOf,
+} from "../lib/filters";
 import { useMoney } from "../money";
-import CardDetail from "./CardDetail";
+import AddCards from "./AddCards";
 import CardArt from "./CardArt";
+import CardDetail from "./CardDetail";
+import CollectionFilters from "./CollectionFilters";
+import ErrorMsg from "./ErrorMsg";
+import Icon from "./Icon";
+import ImportManabox from "./ImportManabox";
+import Price from "./Price";
+import Sheet from "./Sheet";
 
-const COLORS = [
-  ["W", "Branco"],
-  ["U", "Azul"],
-  ["B", "Preto"],
-  ["R", "Vermelho"],
-  ["G", "Verde"],
-  ["C", "Incolor"],
-];
-const TYPES = [
-  ["Land", "Terreno"],
-  ["Creature", "Criatura"],
-  ["Planeswalker", "Planeswalker"],
-  ["Instant", "Mágica instantânea"],
-  ["Sorcery", "Feitiço"],
-  ["Artifact", "Artefato"],
-  ["Enchantment", "Encantamento"],
-  ["Battle", "Batalha"],
-];
-const RARITIES = [
-  ["common", "Comum"],
-  ["uncommon", "Incomum"],
-  ["rare", "Rara"],
-  ["mythic", "Mítica"],
-];
-const SORTS = [
-  ["nome", "Ordem: nome", (a, b) => a.name.localeCompare(b.name)],
-  [
-    "preco",
-    "Ordem: preço, maior primeiro",
-    (a, b) => (b.unit ?? -1) - (a.unit ?? -1),
-  ],
-  [
-    "custo",
-    "Ordem: custo de mana",
-    (a, b) => (a.cmc ?? 0) - (b.cmc ?? 0) || a.name.localeCompare(b.name),
-  ],
-  ["qtd", "Ordem: quantidade", (a, b) => b.quantity - a.quantity],
-];
-const EMPTY = {
-  text: "",
-  set: "",
-  type: "",
-  rarity: "",
-  colors: [],
-  foil: false,
-};
-const mainType = (c) =>
-  TYPES.find(([t]) => (c.type_line || "").includes(t))?.[0] || "";
-
-export default function Collection({ refresh = 0 }) {
-  const [cards, setCards] = useState(null);
-  const [error, setError] = useState("");
-  const [f, setF] = useState(EMPTY);
+export default function Collection() {
+  const { cards, error, reload } = useCards();
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [sort, setSort] = useState("nome");
   const [openId, setOpenId] = useState(null);
-  const [tick, setTick] = useState(0);
+  const [adding, setAdding] = useState(false);
   const money = useMoney();
 
-  useEffect(() => {
-    listCards()
-      .then(setCards)
-      .catch((e) => setError(e.message));
-  }, [refresh, tick]);
+  const sets = useMemo(() => setsOf(cards ?? []), [cards]);
+  const shown = useMemo(
+    () => applyFilters(cards ?? [], filters, sort),
+    [cards, filters, sort],
+  );
+  const active = isFiltering(filters);
 
-  const sets = useMemo(() => {
-    const m = new Map();
-    (cards || []).forEach((c) =>
-      m.set(c.set_code, c.set_name || c.set_code.toUpperCase()),
-    );
-    return [...m].sort((a, b) => a[1].localeCompare(b[1]));
-  }, [cards]);
-
-  const shown = useMemo(() => {
-    const q = f.text.trim().toLowerCase();
-    const cmp = SORTS.find((s) => s[0] === sort)[2];
-    return (cards || [])
-      .filter(
-        (c) =>
-          (!q || c.name.toLowerCase().includes(q)) &&
-          (!f.set || c.set_code === f.set) &&
-          (!f.type || mainType(c) === f.type) &&
-          (!f.rarity || c.rarity === f.rarity) &&
-          (!f.foil || c.foil) &&
-          (!f.colors.length ||
-            f.colors.some((k) =>
-              k === "C" ? !c.colors?.length : c.colors?.includes(k),
-            )),
-      )
-      .sort(cmp);
-  }, [cards, f, sort]);
-
-  const upd = (patch) => setF((p) => ({ ...p, ...patch }));
-  const toggleColor = (k) =>
-    upd({
-      colors: f.colors.includes(k)
-        ? f.colors.filter((x) => x !== k)
-        : [...f.colors, k],
-    });
-  const active = JSON.stringify(f) !== JSON.stringify(EMPTY);
-
-  if (error)
-    return (
-      <p className="msg error" role="alert">
-        {error}
-      </p>
-    );
-  if (!cards) return <p className="msg">Carregando coleção…</p>;
-  if (!cards.length)
-    return (
+  let content;
+  if (error) {
+    content = <ErrorMsg error={error} />;
+  } else if (!cards) {
+    content = <p className="msg">Carregando coleção…</p>;
+  } else if (!cards.length) {
+    content = (
       <p className="empty">
         Sua coleção está vazia. Importe o CSV do ManaBox ou use o botão
         Adicionar.
       </p>
     );
-
-  const total = cards.reduce((s, c) => s + c.quantity, 0);
-  const shownValue = shown.reduce((s, c) => s + (c.unit ?? 0) * c.quantity, 0);
+  } else {
+    const total = cards.reduce((sum, c) => sum + c.quantity, 0);
+    const shownValue = shown.reduce(
+      (sum, c) => sum + (c.unit ?? 0) * c.quantity,
+      0,
+    );
+    content = (
+      <>
+        <CollectionFilters
+          filters={filters}
+          onChange={(patch) => setFilters((f) => ({ ...f, ...patch }))}
+          sort={sort}
+          onSort={setSort}
+          sets={sets}
+          onClear={active ? () => setFilters(EMPTY_FILTERS) : undefined}
+        />
+        <p className="summary">
+          {total} cartas, {cards.length} versões diferentes.
+          {active
+            ? ` Filtro: ${shown.length} versões, ${money(shownValue)}.`
+            : ""}
+        </p>
+        {!shown.length && (
+          <p className="empty">Nenhuma carta com esses filtros.</p>
+        )}
+        <ul className="grid">
+          {shown.map((c) => (
+            <li
+              className="sleeve clickable"
+              key={c.id}
+              onClick={() => setOpenId(c.id)}
+            >
+              <CardArt src={c.image_url} alt={c.name} foil={c.foil} />
+              <p className="set">
+                <button type="button" className="name-btn">
+                  {c.name}
+                </button>
+              </p>
+              <p className="muted">
+                {setRef(c.set_code, c.collector_number, c.lang)}
+              </p>
+              <p className="qty">
+                {plural(c.quantity, "cópia", "cópias")}
+                {c.foil && <span className="foil">Foil</span>}
+              </p>
+              <Price card={c} />
+            </li>
+          ))}
+        </ul>
+      </>
+    );
+  }
 
   return (
     <section>
-      <div className="toolbar">
-        <input
-          className="filter"
-          value={f.text}
-          onChange={(e) => upd({ text: e.target.value })}
-          placeholder="Buscar por nome"
-          aria-label="Buscar por nome"
-        />
-        <div className="selects">
-          <select
-            value={f.set}
-            onChange={(e) => upd({ set: e.target.value })}
-            aria-label="Set"
-          >
-            <option value="">Todos os sets</option>
-            {sets.map(([code, name]) => (
-              <option key={code} value={code}>
-                {name}
-              </option>
-            ))}
-          </select>
-          <select
-            value={f.type}
-            onChange={(e) => upd({ type: e.target.value })}
-            aria-label="Tipo"
-          >
-            <option value="">Todos os tipos</option>
-            {TYPES.map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </select>
-          <select
-            value={f.rarity}
-            onChange={(e) => upd({ rarity: e.target.value })}
-            aria-label="Raridade"
-          >
-            <option value="">Todas as raridades</option>
-            {RARITIES.map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </select>
-          <select
-            value={sort}
-            onChange={(e) => setSort(e.target.value)}
-            aria-label="Ordenar"
-          >
-            {SORTS.map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="chips">
-          {COLORS.map(([k, label]) => (
-            <button
-              key={k}
-              className={`chip mana-${k}`}
-              aria-pressed={f.colors.includes(k)}
-              onClick={() => toggleColor(k)}
-            >
-              {label}
-            </button>
-          ))}
-          <button
-            className="chip foil-chip"
-            aria-pressed={f.foil}
-            onClick={() => upd({ foil: !f.foil })}
-          >
-            Só foil
-          </button>
-          {active && (
-            <button className="chip plain" onClick={() => setF(EMPTY)}>
-              Limpar filtros
-            </button>
-          )}
-        </div>
+      <div className="actions">
+        <button className="primary" onClick={() => setAdding(true)}>
+          <Icon name="plus" /> Adicionar
+        </button>
+        <ImportManabox onDone={reload} />
       </div>
-      <p className="summary">
-        {total} cartas, {cards.length} versões diferentes.
-        {active
-          ? ` Filtro: ${shown.length} versões, ${money(shownValue)}.`
-          : ""}
-      </p>
-      {!shown.length && (
-        <p className="empty">Nenhuma carta com esses filtros.</p>
-      )}
-      <ul className="grid">
-        {shown.map((c) => (
-          <li
-            className="sleeve clickable"
-            key={c.id}
-            onClick={() => setOpenId(c.id)}
-          >
-            <CardArt src={c.image_url} alt={c.name} foil={c.foil} />
-            <p className="set">
-              <button type="button" className="name-btn">
-                {c.name}
-              </button>
-            </p>
-            <p className="muted">
-              {c.set_code.toUpperCase()} {c.collector_number}, {c.lang}
-            </p>
-            <p className="qty">
-              {c.quantity} {c.quantity === 1 ? "cópia" : "cópias"}
-              {c.foil && <span className="foil">Foil</span>}
-            </p>
-            <p className="price">
-              {c.unit == null ? (
-                <span className="muted">Sem preço</span>
-              ) : (
-                <>
-                  {money(c.unit)}
-                  {c.estimated && <span className="muted"> estimado</span>}
-                </>
-              )}
-            </p>
-            {c.unit != null && c.quantity > 1 && (
-              <p className="muted">{money(c.unit * c.quantity)} no total</p>
-            )}
-          </li>
-        ))}
-      </ul>
+      {content}
+
       {openId && (
         <CardDetail
           id={openId}
           onClose={() => setOpenId(null)}
-          onChanged={() => setTick((n) => n + 1)}
+          onChanged={reload}
         />
-      )}{" "}
+      )}
+      <Sheet
+        title="Adicionar cartas"
+        open={adding}
+        onClose={() => {
+          setAdding(false);
+          reload();
+        }}
+      >
+        <AddCards />
+      </Sheet>
     </section>
   );
 }
