@@ -1,0 +1,17 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# Node
+node_modules/
+dist/
+
+# Dados locais, não sobem
+backend/cards.db
+backend/default-cards*
+*.jsonl
+
+# Editor e sistema
+.vscode/
+.DS_Store
