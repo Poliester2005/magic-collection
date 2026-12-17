@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from config import CORS_ORIGIN_REGEX
 from db import init_db
-from routers import cards, catalog, importer, showcase, value
+from routers import cards, catalog, decks, importer, showcase, value
 
 
 @asynccontextmanager
@@ -27,5 +27,5 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for module in (catalog, cards, importer, showcase, value):
+for module in (catalog, cards, decks, importer, showcase, value):
     app.include_router(module.router)

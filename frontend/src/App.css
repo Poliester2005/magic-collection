@@ -208,6 +208,50 @@ select {
   opacity: 0.6;
   cursor: wait;
 }
+
+/* deck suggestions */
+.deck-list {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+}
+.deck-result {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 16px;
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.deck-result p {
+  margin: 0;
+}
+.deck-result details {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+.deck-result details ul {
+  columns: 2;
+  margin: 10px 0 0;
+  padding-left: 20px;
+}
+.deck-cards .card-missing {
+  color: var(--danger);
+}
+.deck-result a {
+  align-self: start;
+  text-decoration: none;
+}
+@media (max-width: 600px) {
+  .deck-result {
+    grid-template-columns: 1fr;
+  }
+  .deck-result details ul {
+    columns: 1;
+  }
+}
 .wide {
   width: 100%;
   margin-top: 16px;

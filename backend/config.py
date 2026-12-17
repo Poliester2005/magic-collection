@@ -15,6 +15,8 @@ CORS_ORIGIN_REGEX = r"https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d
 
 HTTP_HEADERS = {"User-Agent": "MagicCollection/1.0", "Accept": "application/json"}
 
+ARCHIDEKT_API = "https://archidekt.com/api"
+
 try:  # usa os certificados do Windows (proxy de redes corporativas)
     import truststore
 

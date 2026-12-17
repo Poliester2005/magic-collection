@@ -52,3 +52,6 @@ export const clearShowcase = (slot) =>
 // valor
 export const getValue = () => req("/value");
 export const getFx = () => req("/fx");
+
+// decks
+export const getDecks = () => req("/decks");

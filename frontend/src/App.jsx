@@ -4,6 +4,7 @@ import Home from "./components/Home";
 import Icon from "./components/Icon";
 import Stats from "./components/Stats";
 import Value from "./components/Value";
+import Decks from "./components/Decks";
 
 // Para criar uma aba nova: acrescente uma linha aqui.
 const TABS = [
@@ -11,6 +12,7 @@ const TABS = [
   { id: "colecao", label: "Coleção", icon: "grid", Page: Collection },
   { id: "valor", label: "Valor", icon: "coin", Page: Value },
   { id: "estatisticas", label: "Estatísticas", icon: "chart", Page: Stats },
+  { id: "decks", label: "Decks", icon: "layers", Page: Decks },
 ];
 
 const tabFromHash = () =>
